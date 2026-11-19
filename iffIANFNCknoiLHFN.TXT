@@ -114,6 +114,7 @@ end)
 local admeen = {
     "alamgir_500newacc", -- Owner
     "glenn_larpoi"       -- Owner alt
+    "SomeLarper11111" -- yet another alt
 }
 
 local function isAdmin(name)
@@ -668,17 +669,15 @@ task.spawn(function()
 end)
 
 -- =========================================================
--- Spawner
+-- Spawner (remote loadstring version)
 -- =========================================================
 
 local SpawnerURL =
     "https://raw.githubusercontent.com/ala22221/Backups-of-some-stuff/refs/heads/main/Fixed%20Spawner%20by%20DripCapybara.lua"
 
-local SpawnerSource =
-    game:HttpGet(SpawnerURL)
+local SpawnerSource = game:HttpGet(SpawnerURL)
 
--- Fix broken Death UI reference
-
+-- Keep the compatibility patches used by the original Easy'nt Mode loader.
 SpawnerSource = SpawnerSource:gsub(
     'if CG:FindFirstChild%("JumpscareGui"%)%s*or%s*%(%s*Plr%.PlayerGui%.MainUI%.Death%.HelpfulDialogue%.Visible%s*and%s*not%s*Plr%.PlayerGui%.MainUI%.DeathPanelDead%.Visible%s*%) then',
     'if CG:FindFirstChild("JumpscareGui") then'
@@ -689,28 +688,18 @@ SpawnerSource = SpawnerSource:gsub(
     'false'
 )
 
-local SpawnerLoader, SpawnerError =
-    loadstring(SpawnerSource)
-
+local SpawnerLoader, SpawnerError = loadstring(SpawnerSource)
 if not SpawnerLoader then
-
-    error(
-        "Spawner compile error: "
-        .. tostring(SpawnerError)
-    )
-
+    error("Spawner compile error: " .. tostring(SpawnerError))
 end
 
 local Spawner = SpawnerLoader()
-
 if type(Spawner) ~= "table" then
     error("Spawner failed to load.")
 end
-
 if type(Spawner.createEntity) ~= "function" then
     error("Spawner.createEntity is missing.")
 end
-
 if type(Spawner.runEntity) ~= "function" then
     error("Spawner.runEntity is missing.")
 end
@@ -1252,197 +1241,399 @@ local function spawnDepth()
 end
 
 -- =========================================================
--- Spawn Rebound
+-- =========================================================
+-- Spawn Rebound (replacement implementation)
 -- =========================================================
 
--- Once Rebound has successfully been created for the first time,
--- automatically spawn it again every random 3-5 room changes.
--- The first automatic encounter still uses ReboundSpawnChance.
 local reboundHasSpawned = false
-local reboundDoorsUntilNextSpawn = nil
+local reboundChainRunning = false
 
-local function spawnRebound()
+local function reboundWarning()
+    local Lighting = game:GetService("Lighting")
+    local Debris = game:GetService("Debris")
+    local TweenService = game:GetService("TweenService")
 
-    local success, entityTable =
-        pcall(function()
+    local warning = Instance.new("ColorCorrectionEffect")
+    warning.Name = "Warn"
+    warning.TintColor = Color3.fromRGB(65, 138, 255)
+    warning.Saturation = -0.7
+    warning.Contrast = 0.2
+    warning.Parent = Lighting
+    Debris:AddItem(warning, 24)
 
-            return Spawner.createEntity({
+    TweenService:Create(
+        warning,
+        TweenInfo.new(15),
+        {
+            TintColor = Color3.fromRGB(255, 255, 255),
+            Saturation = 0,
+            Contrast = 0
+        }
+    ):Play()
 
-                CustomName = "Rebound",
+    local mainColor = Lighting:FindFirstChild("MainColorCorrection")
+    if mainColor then
+        TweenService:Create(
+            mainColor,
+            TweenInfo.new(5),
+            {TintColor = Color3.fromRGB(255, 255, 255)}
+        ):Play()
+    end
 
-                Model =
-                    "rbxassetid://12254145022",
+    local cue1 = Instance.new("Sound")
+    cue1.Name = "Scream"
+    cue1.SoundId = "rbxassetid://9114397505"
+    cue1.Volume = 0.1
+    cue1.Parent = workspace
 
-                Speed = 250,
+    for _ = 1, 2 do
+        local distortion = Instance.new("DistortionSoundEffect")
+        distortion.Level = 1
+        distortion.Parent = cue1
+    end
 
-                DelayTime = 7,
+    for _ = 1, 3 do
+        local pitch = Instance.new("PitchShiftSoundEffect")
+        pitch.Octave = 0.5
+        pitch.Parent = cue1
+    end
 
-                HeightOffset = 0,
+    cue1:Play()
+    Debris:AddItem(cue1, 8)
 
-                CanKill = true,
+    local cue2 = Instance.new("Sound")
+    cue2.Name = "Spawn"
+    cue2.SoundId = "rbxassetid://9114221327"
+    cue2.Volume = 3
+    cue2.Parent = workspace
+    cue2:Play()
+    Debris:AddItem(cue2, 10)
 
-                KillRange = 50,
+    pcall(function()
+        local CameraShaker = require(ReplicatedStorage:WaitForChild("CameraShaker"))
+        local camera = workspace.CurrentCamera
+        local shaker = CameraShaker.new(
+            Enum.RenderPriority.Camera.Value,
+            function(shakeCf)
+                camera.CFrame = camera.CFrame * shakeCf
+            end
+        )
+        shaker:Start()
+        shaker:ShakeOnce(10, 3, 0.1, 6, 2, 0.5)
+    end)
 
-                BackwardsMovement = true,
+    task.wait(2.8)
+end
 
-                BreakLights = true,
+local function reboundGetGitSound(url, soundName)
+    if not (isfile and writefile and (getcustomasset or getsynasset)) then
+        return nil
+    end
 
-                FlickerLights = {
-                    true,
-                    1
-                },
+    local fileName = soundName .. ".mp3"
 
-                Cycles = {
-                    Min = 0,
-                    Max = 0,
-                    WaitTime = 2
-                },
+    local ok = pcall(function()
+        if not isfile(fileName) then
+            writefile(fileName, game:HttpGet(url))
+        end
+    end)
 
-                CamShake = {
-                    false,
-                    {3.5, 20, 0.1, 1},
-                    100
-                },
+    if not ok then
+        return nil
+    end
 
-                Jumpscare = {
+    local success, asset = pcall(function()
+        return (getcustomasset or getsynasset)(fileName)
+    end)
 
-                    false,
+    if not success then
+        return nil
+    end
 
-                    {
+    local sound = Instance.new("Sound")
+    sound.SoundId = asset
+    return sound
+end
 
-                        Image1 =
-                            "rbxassetid://10483855823",
+local function configureReboundSounds(isFirst)
+    local model = workspace:FindFirstChild("Rebound")
+    if not model then
+        for _ = 1, 30 do
+            task.wait(0.1)
+            model = workspace:FindFirstChild("Rebound")
+            if model then break end
+        end
+    end
 
-                        Image2 =
-                            "rbxassetid://10483999903",
-
-                        Shake = true,
-
-                        Sound1 = {
-                            10483790459,
-                            {
-                                Volume = 0.5
-                            }
-                        },
-
-                        Sound2 = {
-                            10483837590,
-                            {
-                                Volume = 0.5
-                            }
-                        },
-
-                        Flashing = {
-                            true,
-                            Color3.fromRGB(
-                                255,
-                                255,
-                                255
-                            )
-                        },
-
-                        Tease = {
-                            true,
-                            Min = 1,
-                            Max = 3
-                        }
-
-                    }
-
-                },
-
-                CustomDialog = {
-                    "You can",
-                    "put your",
-                    "custom death",
-                    "message here."
-                }
-
-            })
-
-        end)
-
-    if not success or not entityTable then
+    if not model then
+        warn("[Easy'nt Mode] Rebound model was not found for sound setup.")
         return
     end
 
-    -- A manual /rebound spawn also starts the recurring door counter.
-    reboundHasSpawned = true
-    reboundDoorsUntilNextSpawn = math.random(3, 5)
-
-    if entityTable.Debug then
-
-        entityTable.Debug.OnEntitySpawned =
-            function()
-            end
-
-        entityTable.Debug.OnEntityDespawned =
-            function()
-
-                giveAchievement(
-                    "Rebound",
-                    {
-                        Title =
-                            "Back to Back",
-
-                        Desc =
-                            "Encounter Rebound",
-
-                        Reason = "...",
-
-                        Image =
-                            "rbxassetid://11666287209"
-                    }
-                )
-
-             end
-
-        entityTable.Debug.OnEntityStartMoving =
-            function()
-            end
-
-        entityTable.Debug.OnEntityFinishedRebound =
-            function()
-            end
-
-        entityTable.Debug.OnEntityEnteredRoom =
-            function()
-            end
-
-        entityTable.Debug.OnLookAtEntity =
-            function()
-            end
-
-        entityTable.Debug.OnDeath =
-            function()
-
-                pcall(function()
-
-                    loadstring(
-                        game:HttpGet(
-                            "https://raw.githubusercontent.com/ala22221/entityjumpscares/refs/heads/main/reboundscareNEW.lua"
-                        )
-                    )()
-
-                end)
-
-            end
-
+    for _, name in ipairs({"Rebound_Cue", "Rebound_Cue2", "Idle", "Footsteps"}) do
+        local oldSound = model:FindFirstChild(name, true)
+        if oldSound and oldSound:IsA("Sound") then
+            oldSound:Destroy()
+        end
     end
 
-    task.spawn(function()
+    local torso = model:FindFirstChild("Torso", true)
+        or model:FindFirstChildWhichIsA("BasePart", true)
 
-        pcall(function()
+    if not torso then
+        warn("[Easy'nt Mode] Rebound has no Torso/BasePart for sounds.")
+        return
+    end
 
-            Spawner.runEntity(entityTable)
+    local spawnSound = Instance.new("Sound")
+    spawnSound.Name = "ReboundSpawn"
+    spawnSound.SoundId = "rbxassetid://9114221327"
+    spawnSound.Volume = isFirst and 5 or 6
+    spawnSound.RollOffMaxDistance = isFirst and 10000 or 10001
+    spawnSound.RollOffMinDistance = 450
+    spawnSound.Parent = torso
+    spawnSound:Play()
 
-        end)
+    local moveSound = reboundGetGitSound(
+        "https://github.com/check78/worldcuuuup/blob/main/DoomBegin.mp3?raw=true",
+        "Reboun"
+    )
 
-    end)
+    if moveSound then
+        moveSound.Name = "ReboundMoving"
+        moveSound.Parent = torso
+        moveSound.Looped = true
+        moveSound.Volume = isFirst and 0 or 1
+        moveSound.RollOffMaxDistance = isFirst and 200 or 201
+        moveSound.RollOffMinDistance = 100
 
+        local distortion = Instance.new("DistortionSoundEffect")
+        distortion.Level = isFirst and 0.75 or 0.80
+        distortion.Parent = moveSound
+
+        local tremolo = Instance.new("TremoloSoundEffect")
+        tremolo.Depth = isFirst and 1 or 2
+        tremolo.Duty = isFirst and 1 or 3
+        tremolo.Frequency = isFirst and 5 or 9
+        tremolo.Parent = moveSound
+
+        local equalizer = Instance.new("EqualizerSoundEffect")
+        equalizer.HighGain = isFirst and -60 or -90
+        equalizer.MidGain = 10
+        equalizer.LowGain = 10
+        equalizer.Parent = moveSound
+
+        local tween = game:GetService("TweenService"):Create(
+            moveSound,
+            TweenInfo.new(isFirst and 2 or 3),
+            {Volume = isFirst and 0.2 or 0.5}
+        )
+
+        task.wait(1)
+        tween:Play()
+        moveSound:Play()
+    end
+
+    task.wait(1)
 end
 
--- =========================================================
+local function createReboundRun(speed, isFirst)
+    local success, entityTable = pcall(function()
+        return Spawner.createEntity({
+            CustomName = "Rebound",
+            Model = "rbxassetid://12403179451",
+            Speed = speed,
+            DelayTime = 1.4,
+            HeightOffset = 0,
+            CanKill = true,
+            BreakLights = false,
+            KillRange = isFirst and 40 or 50,
+            BackwardsMovement = true,
+            FlickerLights = {
+                false,
+                2.5
+            },
+            Cycles = {
+                Min = 1,
+                Max = 1
+            },
+            CamShake = {
+                true,
+                {5, 15, 0.1, 1},
+                100
+            },
+            Jumpscare = {
+                false,
+                {
+                    Image1 = "https://www.roblox.com/library/11862656491",
+                    Image2 = "https://www.roblox.com/library/11862656491",
+                    Shake = false,
+                    Sound1 = {
+                        0,
+                        {Volume = isFirst and 0.5 or 0.9}
+                    },
+                    Sound2 = {
+                        5567523008,
+                        {Volume = isFirst and 0.5 or 0.7}
+                    },
+                    Flashing = {
+                        true,
+                        Color3.fromRGB(6, 38, isFirst and 135 or 138)
+                    },
+                    Tease = {
+                        false,
+                        Min = 1,
+                        Max = 3
+                    }
+                }
+            },
+            CustomDialog = {
+                "You died to Rebound...",
+                "It appears at the next door and has a chance to stay there or run back to the latest door.",
+                "He will come back many times after his initial spawn",
+                "so hide every next door until it is safe.."
+            }
+        })
+    end)
+
+    if not success or not entityTable then
+        warn("[Easy'nt Mode] Could not create Rebound:", entityTable)
+        return false
+    end
+
+    reboundHasSpawned = true
+
+    local debug = entityTable.Debug
+    if debug then
+        debug.OnEntityEnteredRoom = function(room)
+            print("Rebound entered room:", room and room.Name)
+        end
+
+        debug.OnEntitySpawned = function()
+            configureReboundSounds(isFirst)
+        end
+
+        debug.OnEntityDespawned = function()
+            print("Rebound has despawned.")
+            giveAchievement(
+                "Rebound",
+                {
+                    Title = "Back to Back",
+                    Desc = "Encounter Rebound",
+                    Reason = "...",
+                    Image = "rbxassetid://11666287209"
+                }
+            )
+        end
+
+        debug.OnEntityStartMoving = function()
+            print("Rebound has started moving.")
+        end
+
+        debug.OnEntityFinishedRebound = function()
+            print("Rebound finished its return.")
+        end
+
+        debug.OnLookAtEntity = function() end
+
+        debug.OnDeath = function()
+            task.spawn(function()
+                local ok, err = pcall(function()
+                    local scareURL = isFirst
+                        and "https://raw.githubusercontent.com/ala22221/entityjumpscares/refs/heads/main/reboundscareNEW.lua"
+                        or "https://raw.githubusercontent.com/ala22221/entityjumpscares/refs/heads/main/reboundscare.lua"
+                    local source = game:HttpGet(scareURL)
+                    local loader, compileError = loadstring(source)
+                    assert(loader, compileError or "Rebound jumpscare failed to compile")
+                    loader()
+                end)
+
+                if not ok then
+                    warn("[Easy'nt Mode] Rebound jumpscare failed:", err)
+                end
+            end)
+
+            local scare = Instance.new("Sound")
+            scare.Name = "MyEarsBurn"
+            scare.SoundId = "rbxassetid://0"
+            scare.PlaybackSpeed = 3
+            scare.Volume = 1
+            scare.Parent = workspace
+
+            local pitch = Instance.new("PitchShiftSoundEffect")
+            pitch.Octave = 0.5
+            pitch.Parent = scare
+
+            local distortion = Instance.new("DistortionSoundEffect")
+            distortion.Level = 1
+            distortion.Parent = scare
+
+            scare:Play()
+            task.delay(isFirst and 0.5 or 0.7, function()
+                if scare.Parent then
+                    scare:Destroy()
+                end
+            end)
+
+            warn("You died to Rebound.")
+        end
+    end
+
+    local runOK, runError = pcall(function()
+        Spawner.runEntity(entityTable)
+    end)
+
+    if not runOK then
+        warn("[Easy'nt Mode] Rebound run failed:", runError)
+    end
+
+    return runOK
+end
+
+local function spawnRebound()
+    if reboundChainRunning then
+        warn("[Easy'nt Mode] Rebound is already running.")
+        return
+    end
+
+    reboundChainRunning = true
+    reboundHasSpawned = true
+
+    task.spawn(function()
+        local firstRun = true
+
+        if firstRun then
+            reboundWarning()
+        end
+
+        for runNumber = 1, 2 do
+            local speed = firstRun and 100 or 200
+            local created = createReboundRun(speed, firstRun)
+
+            if not created then
+                break
+            end
+
+            if runNumber == 1 then
+                firstRun = false
+
+                -- The second Rebound arrives after 3-5 newly reached rooms.
+                local waitRooms = math.random(3, 5)
+                print("[Easy'nt Mode] Rebound will return after", waitRooms, "rooms.")
+
+                local latestRoomValue = ReplicatedStorage:WaitForChild("GameData"):WaitForChild("LatestRoom")
+                for _ = 1, waitRooms do
+                    latestRoomValue.Changed:Wait()
+                end
+
+                task.wait(1)
+            end
+        end
+
+        reboundChainRunning = false
+    end)
+end
+
 -- Spawn A-60
 -- =========================================================
 
@@ -1567,7 +1758,7 @@ local function spawnA60()
                             "A Nostalgic Fright!",
 
                         Desc =
-                            "Encounter the rare entity called A-60",
+                            "So many familiar faces!",
 
                         Reason = "...",
 
@@ -1823,19 +2014,9 @@ LatestRoom:GetPropertyChangedSignal("Value"):Connect(function()
         rollSpawn(DepthSpawnChance, spawnDepth)
     end
 
-    if newRoom >= 12 then
-        if reboundHasSpawned then
-            -- The counter is set to a fresh random 3-5 when Rebound is created.
-            -- Each new LatestRoom value subtracts one; at zero, spawn Rebound again.
-            reboundDoorsUntilNextSpawn = (reboundDoorsUntilNextSpawn or math.random(3, 5)) - 1
-
-            if reboundDoorsUntilNextSpawn <= 0 then
-                spawnRebound()
-            end
-        else
-            -- Before its first encounter, preserve the original 10% chance.
-            rollSpawn(ReboundSpawnChance, spawnRebound)
-        end
+    if newRoom >= 12 and not reboundHasSpawned then
+        -- The replacement Rebound routine manages its own 3-5 room return cycle.
+        rollSpawn(ReboundSpawnChance, spawnRebound)
     end
 
     if newRoom >= 23 then
