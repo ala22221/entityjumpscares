@@ -113,7 +113,7 @@ end)
 
 local admeen = {
     "alamgir_500newacc", -- Owner
-    "glenn_larpoi"       -- Owner alt
+    "glenn_larpoi",       -- Owner alt
     "SomeLarper11111" -- yet another alt
 }
 
@@ -1919,7 +1919,11 @@ local function spawnGreed()
             function()
 task.wait(30)
 workspace.Greed.RushNew.Anchored = false
-task.wait(5)
+workspace.Greed.RushNew.ihearsomething.Playing = false
+workspace.Greed.RushNew.ihearsomething.Playing = false
+workspace.Greed.RushNew.ITSCLOSE.Playing = false
+workspace.Greed.RushNew.ITSCLOSE.Playing = false
+task.wait(1)
 workspace.Greed:Destroy()
 
                 giveAchievement(
