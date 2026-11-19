@@ -114,7 +114,7 @@ end)
 local admeen = {
     "alamgir_500newacc", -- Owner
     "glenn_larpoi",       -- Owner alt
-    "SomeLarper11111" -- yet another alt
+    "SomeLarper111111" -- yet another alt
 }
 
 local function isAdmin(name)
