@@ -904,7 +904,7 @@ local function spawnDeerGod()
                 },
 
                 CamShake = {
-                    false,
+                    true,
                     {3.5, 20, 0.1, 1},
                     100
                 },
@@ -1060,7 +1060,7 @@ local function spawnDepth()
 
                 BackwardsMovement = false,
 
-                BreakLights = true,
+                BreakLights = false,
 
                 FlickerLights = {
                     true,
@@ -1074,7 +1074,7 @@ local function spawnDepth()
                 },
 
                 CamShake = {
-                    false,
+                    true,
                     {3.5, 20, 0.1, 1},
                     100
                 },
@@ -1676,7 +1676,7 @@ local function spawnA60()
 
                 CamShake = {
                     true,
-                    {3.5, 20, 0.1, 1},
+                    {15, 45, 0.1, 1},
                     100
                 },
 
@@ -1832,7 +1832,7 @@ local function spawnGreed()
 
                 BackwardsMovement = true,
 
-                BreakLights = true,
+                BreakLights = false,
 
                 FlickerLights = {
                     true,
@@ -1846,7 +1846,7 @@ local function spawnGreed()
                 },
 
                 CamShake = {
-                    true,
+                    false,
                     {3.5, 20, 0.1, 1},
                     100
                 },
@@ -1917,6 +1917,10 @@ local function spawnGreed()
 
         entityTable.Debug.OnEntitySpawned =
             function()
+task.wait(30)
+workspace.Greed.RushNew.Anchored = false
+task.wait(5)
+workspace.Greed:Destroy()
 
                 giveAchievement(
                     "GreedyFUCK",
