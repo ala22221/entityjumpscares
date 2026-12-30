@@ -1,7 +1,7 @@
 -- for anyone using this, this is only the static fron rippers jumpscare
 local p = game.Players.LocalPlayer
 local gui = Instance.new("ScreenGui", p.PlayerGui)
-gui.Name = "DeathSound"
+gui.Name = "DeathStatic"
 gui.IgnoreGuiInset = true
 
 local img = Instance.new("ImageLabel", gui)
